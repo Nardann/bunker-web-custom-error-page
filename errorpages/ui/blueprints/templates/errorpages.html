@@ -1,0 +1,298 @@
+{% extends "dashboard.html" %}
+{% set static_url = url_for("errorpages") ~ "/static" %}
+{% set version = plugins.get("errorpages", {}).get("version", "") %}
+{% set disabled = "disabled" if is_readonly else "" %}
+{% block head %}
+    <style nonce="{{ style_nonce }}">
+      #ep-editor, #ep-preview { height: 34rem; }
+      #ep-preview { display: block; width: 100%; background: #fff; }
+      #ep-sites-list { max-height: 15rem; overflow-y: auto; }
+      #ep-table td { vertical-align: middle; }
+      #ep-table .badge { text-transform: none; }
+      .ep-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .25rem 1rem; }
+      .ep-delay { max-width: 14rem; }
+      .ep-variable { font-family: "Courier Prime", monospace; text-transform: none; }
+    </style>
+{% endblock %}
+{% block content %}
+    <div id="errorpages"
+         data-url="{{ url_for('errorpages') }}"
+         data-csrf="{{ csrf_token() }}"
+         data-readonly="{{ 'yes' if is_readonly else 'no' }}">
+        <script type="application/json" id="ep-data">{{ errorpages_data | tojson }}</script>
+
+        <!-- Liste des règles -->
+        <section id="ep-list" class="card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h5 class="mb-1">Pages d'erreur personnalisées</h5>
+                    <p class="mb-0">Choisissez ce que voit un visiteur quand une erreur survient : votre page HTML, un chargement dans le vide ou une redirection.</p>
+                </div>
+                <button type="button" class="btn btn-primary" data-ep-new {{ disabled }}>
+                    <i class="bx bx-plus me-1" aria-hidden="true"></i>Nouvelle règle
+                </button>
+            </div>
+            <div id="ep-empty" class="card-body text-center py-6 d-none">
+                <p class="mb-0">Aucune règle pour l'instant : tous vos sites affichent la page d'erreur de BunkerWeb.</p>
+            </div>
+            <div id="ep-table-wrapper" class="table-responsive d-none">
+                <table id="ep-table" class="table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Règle</th>
+                            <th scope="col">Erreurs</th>
+                            <th scope="col">Sites</th>
+                            <th scope="col">Réponse</th>
+                            <th scope="col">Modifiée</th>
+                            <th scope="col">Active</th>
+                            <th scope="col"><span class="visually-hidden">Actions</span></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div id="ep-priority" class="card-footer d-none">
+                <small>Si plusieurs règles conviennent, une règle réservée à certains sites passe avant une règle pour tous les sites,
+                    puis une règle réservée à certaines erreurs passe avant une règle pour toutes les erreurs.</small>
+            </div>
+        </section>
+
+        <!-- Création et modification d'une règle -->
+        <form id="ep-form" class="d-none" novalidate>
+            <div class="card p-3 mb-4 sticky-card">
+                <div class="d-flex flex-wrap align-items-center gap-3">
+                    <button type="button" id="ep-back" class="btn btn-sm btn-outline-primary">
+                        <i class="bx bx-arrow-back me-1" aria-hidden="true"></i>Toutes les règles
+                    </button>
+                    <div class="flex-grow-1">
+                        <label for="ep-name" class="visually-hidden">Nom de la règle</label>
+                        <input type="text"
+                               id="ep-name"
+                               class="form-control"
+                               maxlength="{{ max_name_length }}"
+                               placeholder="Nom de la règle, par exemple : Boutique, page introuvable"
+                               autocomplete="off"
+                               {{ disabled }} />
+                    </div>
+                    <div class="form-check form-switch mb-0">
+                        <input type="checkbox" id="ep-enabled" class="form-check-input" role="switch" {{ disabled }} />
+                        <label for="ep-enabled" class="form-check-label">Active</label>
+                    </div>
+                    <button type="button" id="ep-delete" class="btn btn-sm btn-outline-danger" {{ disabled }}>Supprimer</button>
+                    <button type="submit" id="ep-save" class="btn btn-sm btn-bw-green px-3" {{ disabled }}>
+                        <i class="bx bx-save me-1" aria-hidden="true"></i>Enregistrer
+                    </button>
+                </div>
+                <div id="ep-error" class="alert alert-danger mt-3 mb-0 d-none" role="alert"></div>
+            </div>
+
+            <div class="row g-4 mb-4">
+                <div class="col-lg-7">
+                    <fieldset class="card h-100" {{ disabled }}>
+                        <div class="card-body">
+                            <legend class="h6">Pour quelles erreurs ?</legend>
+                            <div class="form-check">
+                                <input type="radio" name="ep-codes-mode" id="ep-codes-all" class="form-check-input" value="all" />
+                                <label for="ep-codes-all" class="form-check-label">Toutes les erreurs</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="radio" name="ep-codes-mode" id="ep-codes-some" class="form-check-input" value="some" />
+                                <label for="ep-codes-some" class="form-check-label">Seulement certaines</label>
+                            </div>
+                            <div id="ep-codes-list" class="ep-codes mt-3 ms-4"></div>
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="col-lg-5">
+                    <fieldset class="card h-100" {{ disabled }}>
+                        <div class="card-body">
+                            <legend class="h6">Sur quels sites ?</legend>
+                            <div class="form-check">
+                                <input type="radio" name="ep-sites-mode" id="ep-sites-all" class="form-check-input" value="all" />
+                                <label for="ep-sites-all" class="form-check-label">Tous les sites, y compris ceux ajoutés plus tard</label>
+                            </div>
+                            <div class="form-check">
+                                <input type="radio" name="ep-sites-mode" id="ep-sites-some" class="form-check-input" value="some" />
+                                <label for="ep-sites-some" class="form-check-label">Seulement certains</label>
+                            </div>
+                            <div id="ep-sites-choice" class="mt-3 ms-4">
+                                <input type="search"
+                                       id="ep-sites-filter"
+                                       class="form-control form-control-sm mb-2 d-none"
+                                       placeholder="Filtrer les sites"
+                                       aria-label="Filtrer les sites" />
+                                <div id="ep-sites-list"></div>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+            </div>
+
+            <fieldset class="card mb-4" {{ disabled }}>
+                <div class="card-body">
+                    <legend class="h6">Que se passe-t-il pour le visiteur ?</legend>
+                    <div class="row g-3">
+                        {% for action, label, help in (
+                            ("page", "Il voit votre page HTML", "Vous l'écrivez ci-dessous."),
+                            ("hang", "La page charge dans le vide", "Comme si le site ne répondait pas."),
+                            ("redirect", "Il est redirigé", "Vers une autre page du site, ou vers un autre site.")
+                        ) %}
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input type="radio"
+                                           name="ep-action"
+                                           id="ep-action-{{ action }}"
+                                           class="form-check-input"
+                                           value="{{ action }}"
+                                           aria-describedby="ep-action-{{ action }}-help" />
+                                    <label for="ep-action-{{ action }}" class="form-check-label">{{ label }}</label>
+                                    <small id="ep-action-{{ action }}-help" class="d-block">{{ help }}</small>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- Chargement dans le vide -->
+            <div class="card" data-ep-action="hang">
+                <div class="card-body">
+                    <label for="ep-delay" class="form-label">Couper la connexion au bout de</label>
+                    <div class="input-group ep-delay mb-3">
+                        <input type="number" id="ep-delay" class="form-control" min="0" max="{{ max_delay }}" step="1" {{ disabled }} />
+                        <span class="input-group-text">secondes</span>
+                    </div>
+                    <p class="mb-2">
+                        D'ici là, la page du visiteur charge sans jamais aboutir. Son navigateur indique ensuite que le site est inaccessible.
+                        Avec 0, la connexion est coupée tout de suite.
+                    </p>
+                    <p class="mb-0">
+                        Pour que vos sites restent disponibles, le nombre de visiteurs mis en attente en même temps est limité : au-delà, la connexion est coupée tout de suite.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Redirection -->
+            <div class="card" data-ep-action="redirect">
+                <div class="card-body">
+                    <label for="ep-url" class="form-label">Envoyer le visiteur vers</label>
+                    <input type="text"
+                           id="ep-url"
+                           class="form-control mb-3"
+                           inputmode="url"
+                           maxlength="{{ max_url_length }}"
+                           placeholder="/accueil ou https://www.autre-site.fr/page"
+                           autocomplete="off"
+                           autocapitalize="off"
+                           spellcheck="false"
+                           {{ disabled }} />
+                    <p class="mb-2">
+                        Commencez par <code>/</code> pour rester sur le site visité, ou par <code>https://</code> pour envoyer le visiteur sur un autre site.
+                    </p>
+                    <p class="mb-0">
+                        Si la destination est elle-même en erreur, BunkerWeb affiche sa propre page d'erreur au lieu de rediriger en boucle.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Page HTML -->
+            <div class="row g-4" data-ep-action="page">
+                <div class="col-xl-6">
+                    <div class="card h-100">
+                        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                            <h6 class="mb-0">HTML</h6>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input type="file" id="ep-file" class="d-none" accept=".html,.htm,text/html" />
+                                <button type="button" id="ep-import" class="btn btn-sm btn-outline-primary" {{ disabled }}>Importer un fichier</button>
+                                <button type="button" id="ep-starter" class="btn btn-sm btn-outline-primary" {{ disabled }}>Repartir du modèle</button>
+                            </div>
+                        </div>
+                        <div id="ep-editor" class="border-top border-bottom courier-prime"></div>
+                        <div class="card-body py-3">
+                            <p class="mb-2">Cliquez sur une variable pour l'insérer. Elle est remplacée quand la page s'affiche.</p>
+                            <div class="d-flex flex-wrap gap-2 mb-3">
+                                {% for variable, meaning in (
+                                    ("code", "Code de l'erreur, par exemple 404"),
+                                    ("titre", "Titre de l'erreur, par exemple « Page introuvable »"),
+                                    ("message", "Phrase d'explication de l'erreur"),
+                                    ("site", "Nom de domaine visité"),
+                                    ("ip", "Adresse IP du visiteur"),
+                                    ("id_requete", "Identifiant de la requête, à retrouver dans les journaux et les rapports de BunkerWeb"),
+                                    ("date", "Date et heure de l'erreur (UTC)")
+                                ) %}
+                                    <button type="button"
+                                            class="btn btn-sm btn-outline-primary ep-variable"
+                                            data-ep-variable="{{ variable }}"
+                                            title="{{ meaning }}"
+                                            {{ disabled }}>{{ "{{ " ~ variable ~ " }}" }}</button>
+                                {% endfor %}
+                            </div>
+                            <div class="form-check mb-0">
+                                <input type="checkbox" id="ep-scripts" class="form-check-input" {{ disabled }} />
+                                <label for="ep-scripts" class="form-check-label">Autoriser le JavaScript dans cette page</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-xl-6">
+                    <div class="card h-100">
+                        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+                            <h6 class="mb-0">Aperçu</h6>
+                            <div class="d-flex align-items-center gap-2">
+                                <label for="ep-preview-code" class="text-nowrap">avec l'erreur</label>
+                                <select id="ep-preview-code" class="form-select form-select-sm"></select>
+                            </div>
+                        </div>
+                        <iframe id="ep-preview" class="border-top border-bottom" title="Aperçu de la page d'erreur" sandbox=""></iframe>
+                        <div class="card-body py-3">
+                            <p class="mb-0">
+                                L'aperçu n'affiche ni les images et styles hébergés ailleurs, ni le JavaScript. Pour un logo, préférez une image intégrée
+                                au HTML (<code>data:</code>) : un visiteur bloqué ne peut pas charger les fichiers de votre site.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <!-- Confirmation de suppression -->
+        <div class="modal fade" id="ep-delete-modal" tabindex="-1" aria-labelledby="ep-delete-title" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="ep-delete-title">Supprimer cette règle ?</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-0">
+                            « <span id="ep-delete-name" class="fw-bold text-break"></span> » et son HTML seront définitivement supprimés.
+                            Pour l'arrêter sans la perdre, désactivez-la plutôt.
+                        </p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-primary me-2" data-bs-dismiss="modal">Annuler</button>
+                        <button type="button" id="ep-delete-confirm" class="btn btn-danger">Supprimer la règle</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirmation des actions -->
+        <div class="toast-container position-fixed bottom-0 end-0 mb-3 me-3">
+            <div id="ep-toast" class="toast border border-primary" role="status" aria-live="polite" aria-atomic="true">
+                <div class="toast-body"></div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+{% block scripts %}
+    <script src="{{ url_for('static', filename='libs/ace/src-min/ace.js') }}"
+            nonce="{{ script_nonce }}"
+            defer></script>
+    <script src="{{ static_url }}/ace-mode-html.js?v={{ version }}"
+            nonce="{{ script_nonce }}"
+            defer></script>
+    <script src="{{ static_url }}/errorpages.js?v={{ version }}"
+            nonce="{{ script_nonce }}"
+            defer></script>
+{% endblock %}

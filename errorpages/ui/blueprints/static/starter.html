@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{{ code }} - {{ titre }}</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --fond: #f5f7f9;
+        --texte: #1b2733;
+        --discret: #586574;
+        --accent: #0b5577;
+        --sur-accent: #ffffff;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fond: #10181f;
+          --texte: #eaf0f5;
+          --discret: #9fadba;
+          --accent: #7cc4e6;
+          --sur-accent: #10181f;
+        }
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        background: var(--fond);
+        color: var(--texte);
+        font: 1.05rem/1.6 system-ui, sans-serif;
+      }
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        width: min(34rem, 100% - 3rem);
+        margin: 0 auto;
+        padding: 3rem 0;
+      }
+      .code {
+        margin: 0;
+        font-size: clamp(4.5rem, 18vw, 8rem);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.04em;
+        color: var(--accent);
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1.7rem;
+        line-height: 1.25;
+      }
+      main p:not(.code) {
+        margin: 0 0 2rem;
+        color: var(--discret);
+      }
+      .bouton {
+        align-self: flex-start;
+        padding: 0.65rem 1.25rem;
+        border-radius: 0.4rem;
+        background: var(--accent);
+        color: var(--sur-accent);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      footer {
+        padding: 1rem 1.5rem;
+        text-align: center;
+        font-size: 0.85rem;
+        color: var(--discret);
+        overflow-wrap: anywhere;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="code">{{ code }}</p>
+      <h1>{{ titre }}</h1>
+      <p>{{ message }}</p>
+      <a class="bouton" href="/">Retour à l'accueil</a>
+    </main>
+    <footer>Référence à communiquer au support : {{ id_requete }}</footer>
+  </body>
+</html>

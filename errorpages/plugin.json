@@ -1,0 +1,16 @@
+{
+  "id": "errorpages",
+  "name": "Pages d'erreur",
+  "description": "Choisissez ce que voit un visiteur en cas d'erreur (403, 404, 502...) : votre page HTML, un chargement dans le vide ou une redirection, sur tous les sites ou certains.",
+  "version": "1.0.0",
+  "stream": "no",
+  "settings": {},
+  "jobs": [
+    {
+      "name": "errorpages-sync",
+      "file": "errorpages-sync.py",
+      "every": "once",
+      "reload": false
+    }
+  ]
+}
