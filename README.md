@@ -14,35 +14,35 @@ Testé avec BunkerWeb 1.6.20.
 
 ## Installation
 
-Créez d'abord l'archive du plugin, à la racine du dépôt :
+Téléchargez `errorpages.zip` dans la [dernière release](https://github.com/Nardann/bunker-web-custom-page/releases/latest). Il n'y a rien à compiler.
 
-```bash
-zip -r errorpages.zip errorpages
-```
+### Depuis l'interface web
 
-### Avec `EXTERNAL_PLUGIN_URLS` (conseillé)
+Ouvrez **Plugins**, ajoutez `errorpages.zip` et validez. L'onglet apparaît dans le menu, sous **Pages Supplémentaires** (*Extra Pages* en anglais).
 
-C'est la seule méthode qui permet de mettre le plugin à jour en gardant vos règles.
+> [!WARNING]
+> - **Ne renommez pas le fichier.** BunkerWeb nomme le dossier du plugin d'après lui : avec `errorpages (1).zip`, par exemple, l'onglet s'affiche mais les règles ne s'appliquent pas.
+> - **N'utilisez pas les archives « Source code » de la release** : elles ne s'installent pas depuis l'interface web.
+> - **Supprimer le plugin efface vos règles**, et l'interface web l'exige avant d'installer une nouvelle version. Copiez d'abord votre HTML.
+
+### Avec `EXTERNAL_PLUGIN_URLS`
+
+Cette méthode met le plugin à jour en gardant vos règles. Choisissez-la dès la première installation : elle ne met pas à jour un plugin ajouté depuis l'interface web.
 
 1. Déposez `errorpages.zip` dans le volume monté sur `/data` du scheduler (ou du conteneur tout-en-un), lisible par l'utilisateur 101.
-2. Ajoutez ce réglage au même conteneur, puis redémarrez-le :
+2. Ajoutez ce réglage au même conteneur, puis relancez-le avec `docker compose up -d` :
 
    ```yaml
    EXTERNAL_PLUGIN_URLS: "file:///data/errorpages.zip"
    ```
 
-Pour mettre à jour, remplacez l'archive et redémarrez le conteneur. BunkerWeb n'installe la nouvelle version que si le champ `version` de `plugin.json` a changé.
+Pour mettre à jour, remplacez l'archive et redémarrez le conteneur.
 
-Si le dépôt est public, l'adresse de l'archive GitHub fonctionne aussi, par exemple `https://github.com/Nardann/bunker-web-custom-page/archive/refs/heads/main.zip`.
+Si le dépôt est public, indiquez plutôt l'adresse de la release. Un redémarrage suffit alors pour installer la dernière version :
 
-### Depuis l'interface web
-
-Ouvrez **Plugins**, ajoutez `errorpages.zip` et validez.
-
-> [!WARNING]
-> L'interface web refuse de remplacer un plugin déjà installé : il faut le supprimer avant d'envoyer la nouvelle version, et **le supprimer efface vos règles**. Copiez d'abord votre HTML.
-
-L'onglet apparaît ensuite dans le menu, sous **Pages Supplémentaires** (*Extra Pages* en anglais).
+```yaml
+EXTERNAL_PLUGIN_URLS: "https://github.com/Nardann/bunker-web-custom-page/releases/latest/download/errorpages.zip"
+```
 
 ## Utilisation
 
@@ -100,4 +100,13 @@ La connexion reste ouverte sans réponse pendant la durée choisie (0 à 120 sec
 | `errorpages/jobs/errorpages-sync.py` | Copie les règles de la base vers le cache, que le scheduler envoie à toutes les instances |
 | `errorpages/errorpages.lua` | Applique les règles dans NGINX, à la place de la page d'erreur de BunkerWeb |
 
-Dans `plugin.json`, ne changez pas les champs du job (`name`, `file`, `every`, `reload`) d'une version à l'autre : BunkerWeb effacerait les règles enregistrées.
+### Publier une nouvelle version
+
+1. Changez le champ `version` de `errorpages/plugin.json`, sinon BunkerWeb ignore la mise à jour. Ne touchez pas aux champs du job (`name`, `file`, `every`, `reload`) : BunkerWeb effacerait les règles enregistrées.
+2. Créez l'archive à la racine du dépôt :
+
+   ```bash
+   zip -r errorpages.zip errorpages
+   ```
+
+3. Joignez `errorpages.zip` à une nouvelle release.
