@@ -8,6 +8,8 @@ Ce plugin ajoute un onglet **Pages d'erreur** à l'interface web de [BunkerWeb](
 
 Chaque règle s'applique à toutes les erreurs ou à certaines, sur tous les sites ou sur ceux que vous cochez.
 
+![Démonstration : une règle est créée pour l'erreur 404 d'un site, son HTML est modifié avec l'aperçu en direct, puis la page s'affiche sur le site. Les réponses « chargement dans le vide » et « redirection » sont ensuite montrées.](docs/demo.gif)
+
 Testé avec BunkerWeb 1.6.20.
 
 ## Installation
